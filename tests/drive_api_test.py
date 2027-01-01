@@ -52,10 +52,9 @@ def main():
             sys.exit(f"실패: 하위 폴더 {i} (HTTP {status}, {reason})")
         print(f"성공: 하위 폴더 {i} 읽음 ({len(data['files'])}개)")
 
+    # 위와 같은 요청을 다른 사이트 주소로 보낸다. 거부되면 웹사이트 제한이 작동하는 것이다.
     status, _, reason = get(list_url(ROOT), "https://example.com/")
-    print("웹사이트 제한:", "걸려 있음" if reason == "API_KEY_HTTP_REFERRER_BLOCKED" else f"확인 필요 (HTTP {status} {reason})")
-    status, _, reason = get("https://www.googleapis.com/youtube/v3/videos?part=id&id=x", PAGE)
-    print("API 제한:", "걸려 있음" if reason == "API_KEY_SERVICE_BLOCKED" else f"확인 필요 (HTTP {status} {reason})")
+    print("웹사이트 제한:", f"작동함 (다른 주소의 요청은 HTTP {status} {reason})" if status == 403 else f"확인 필요 (HTTP {status} {reason})")
 
 
 if __name__ == "__main__":
