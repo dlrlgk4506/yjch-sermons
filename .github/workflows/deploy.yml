@@ -1,0 +1,41 @@
+name: 페이지 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # 저장소를 공개로 바꾸기 전에는 Pages를 쓸 수 없어 건너뛴다.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: API 키 넣기
+        env:
+          DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
+        run: |
+          key=$(printf '%s' "$DRIVE_API_KEY" | tr -d '[:space:]')
+          if ! printf '%s' "$key" | grep -Eq '^[A-Za-z0-9_-]+$'; then
+            echo "::error::DRIVE_API_KEY가 없거나 형식이 잘못됐습니다. Settings > Secrets and variables > Actions에서 확인하세요."
+            exit 1
+          fi
+          sed -i "s/__DRIVE_API_KEY__/$key/" site/config.js
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
