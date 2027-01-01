@@ -4,11 +4,10 @@
 """
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
-PAGE = "https://dlrlgk4506.github.io/yjch-sermons/"
-FOLDER_TYPE = "application/vnd.google-apps.folder"
+PAGE = "https://dlrlgk4506.github.io/"  # 브라우저는 다른 사이트를 부를 때 주소의 앞부분만 보낸다
 KEY = "".join(os.environ.get("DRIVE_API_KEY", "").split())
 CONFIG = open(os.path.join(os.path.dirname(__file__), "..", "site", "config.js"), encoding="utf-8").read()
-ROOT = re.search(r'folderId:\s*"([\w-]+)"', CONFIG).group(1)
+FOLDERS = re.findall(r'"([\w-]{25,})"', CONFIG)
 
 
 def get(url, referer):
@@ -38,22 +37,18 @@ def list_url(folder):
 def main():
     if not KEY:
         sys.exit("실패: DRIVE_API_KEY가 없습니다.")
-    status, data, reason = get(list_url(ROOT), PAGE)
-    if status != 200:
-        sys.exit(f"실패: 페이지 주소에서 부른 요청이 거부됨 (HTTP {status}, {reason})")
-    files = data["files"]
-    folders = [f for f in files if f["mimeType"] == FOLDER_TYPE]
-    print(f"성공: 말씀 폴더 읽음 (하위 폴더 {len(folders)}개, 파일 {len(files) - len(folders)}개)")
-    if not files:
-        sys.exit("실패: 폴더가 비어 보입니다. 폴더 공개 설정을 확인하세요.")
-    for i, f in enumerate(folders, 1):
-        status, data, reason = get(list_url(f["id"]), PAGE)
+    if not FOLDERS:
+        sys.exit("실패: config.js에 폴더가 없습니다.")
+    for i, folder in enumerate(FOLDERS, 1):
+        status, data, reason = get(list_url(folder), PAGE)
         if status != 200:
-            sys.exit(f"실패: 하위 폴더 {i} (HTTP {status}, {reason})")
-        print(f"성공: 하위 폴더 {i} 읽음 ({len(data['files'])}개)")
+            sys.exit(f"실패: 폴더 {i} (HTTP {status}, {reason})")
+        if not data["files"]:
+            sys.exit(f"실패: 폴더 {i}가 비어 보입니다. 폴더 공개 설정을 확인하세요.")
+        print(f"성공: 폴더 {i} 읽음 ({len(data['files'])}개)")
 
     # 위와 같은 요청을 다른 사이트 주소로 보낸다. 거부되면 웹사이트 제한이 작동하는 것이다.
-    status, _, reason = get(list_url(ROOT), "https://example.com/")
+    status, _, reason = get(list_url(FOLDERS[0]), "https://example.com/")
     print("웹사이트 제한:", f"작동함 (다른 주소의 요청은 HTTP {status} {reason})" if status == 403 else f"확인 필요 (HTTP {status} {reason})")
 
 
