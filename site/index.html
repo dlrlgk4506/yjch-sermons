@@ -26,13 +26,12 @@ h2{font-size:24px;line-height:1.3}
 .slide{list-style:none;display:flex;gap:18px;margin:0;padding:12px var(--side) 8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 var(--side);scrollbar-width:none}
 .slide::-webkit-scrollbar{display:none}
 .slide li{flex:none;width:min(72vw,280px);scroll-snap-align:start}
-.card{display:block;color:inherit;text-decoration:none}
+.card{display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .pic{display:block;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
 .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .date,.name{display:block}
 .date{margin-top:10px;color:var(--sub);font-size:16px}
 .name{font-weight:700;line-height:1.4}
-a.card:hover .name{color:var(--green);text-decoration:underline;text-underline-offset:4px}
 .msg{padding:12px var(--side);color:var(--sub)}
 @media(hover:none){.move{display:none}}
 </style>
