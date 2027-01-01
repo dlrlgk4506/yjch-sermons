@@ -63,7 +63,9 @@ async function readFolders(ids) {
       fields: "nextPageToken,files(id,name,mimeType,createdTime)"
     });
     if (page) p.set("pageToken", page);
-    const r = await fetch("https://www.googleapis.com/drive/v3/files?" + p);
+    const r = await fetch("https://www.googleapis.com/drive/v3/files?" + p, {
+      referrerPolicy: "no-referrer-when-downgrade" // 키의 웹사이트 제한이 전체 주소로 걸려 있어도 통과하게 한다.
+    });
     if (!r.ok) throw new Error("Drive API " + r.status);
     const d = await r.json();
     files.push(...d.files);

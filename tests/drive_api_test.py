@@ -39,6 +39,10 @@ def main():
         sys.exit("실패: DRIVE_API_KEY가 없습니다.")
     if not FOLDERS:
         sys.exit("실패: config.js에 폴더가 없습니다.")
+    # 사파리처럼 앞부분만 보내는 브라우저와 전체 주소를 보내는 브라우저를 모두 확인한다.
+    for name, ref in [("주소 앞부분", PAGE), ("전체 주소", PAGE + "yjch-sermons/"), ("같은 사이트의 다른 경로", PAGE + "other/")]:
+        status, _, reason = get(list_url(FOLDERS[0]), ref)
+        print(f"{name}: HTTP {status} {reason}")
     for i, folder in enumerate(FOLDERS, 1):
         status, data, reason = get(list_url(folder), PAGE)
         if status != 200:
