@@ -4,7 +4,7 @@ window.SERMON_CONFIG = {
 
   // Apps Script 웹 앱 주소입니다. store는 말씀 페이지가 읽는 공개 배포, admin은 구글 로그인이 필요한 관리자 배포입니다.
   // store를 비워 두면 드라이브 목록만 최신순으로 나옵니다.
-  store: "",
+  store: "https://script.google.com/macros/s/AKfycbyEBLxaqihwxUE7qxDbzmVqOZkXS2eXm02MEr4tf6z5zutZsWp_Xi1ig3faxMqQALbDrQ/exec",
   admin: "https://script.google.com/a/macros/yjjbch.org/s/AKfycbwrrICYngfJRmwvH-xQAM5f5pEQwijcxYIx4wvwnGnLfmnXjgJ6Ycjubu-sw8ON-ADVwQ/exec?page=admin",
 
   // 화면에 나오는 순서입니다. folders에 구글 드라이브 폴더 ID를 넣으면 그 안의 영상과 음성이 최신순으로 나옵니다.
