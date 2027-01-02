@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>양주교회 말씀</title>
+<meta name="description" content="대한예수교침례회 양주교회 말씀 다시보기">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="양주교회 말씀">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
 <style>
 :root{--ink:#14231f;--sub:#52635d;--line:#d9e1de;--green:#14503f;--side:max(20px,calc((100vw - 1200px)/2))}
 *{box-sizing:border-box}
@@ -16,6 +22,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 h1{font-size:min(22px,calc((100vw - 92px)/15.2))}
 main{flex:1;padding:0 0 24px}
 footer{border-top:1px solid var(--line);color:var(--sub);font-size:16px}
+footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+#install{min-height:44px;padding:0 18px;border:1px solid var(--green);border-radius:8px;background:#fff;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
+#install[hidden]{display:none}
+.how{margin:10px 0 0;padding-left:24px}
+.how li+li{margin-top:8px}
 section{padding:28px 0 24px}
 section+section::before{content:"";display:block;height:1px;margin:-28px var(--side) 28px;background:var(--line)}
 .head{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 var(--side)}
@@ -92,7 +103,7 @@ dialog::backdrop{background:rgba(20,35,31,.55)}
 <body>
 <header><h1>대한예수교침례회 양주교회 말씀</h1><a class="admin" href="admin.html" aria-label="관리자 페이지"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.1l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.2 14.2H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.1-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></header>
 <main id="content"></main>
-<footer>대한예수교침례회 양주교회</footer>
+<footer><span>대한예수교침례회 양주교회</span><button type="button" id="install" hidden>앱으로 설치</button></footer>
 <dialog autofocus tabindex="-1"><div class="box">
   <div class="find"><input type="search" autocomplete="off" enterkeyhint="search"><button type="button" class="close" aria-label="닫기"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button></div>
   <div class="years" role="group" aria-label="연도"></div>
@@ -189,13 +200,16 @@ pop.onclick = e => { if (e.target === pop) pop.close(); };
 pop.onclose = () => { if (history.state?.pop) history.back(); };
 // 음성 창: 듣기와 내려받기. 목록 팝업 위에도 열린다.
 const sound = document.querySelector("dialog.sound");
-function openSound(v) {
-  document.getElementById("soundname").textContent = v.title;
-  const play = linkTo(v.sound, "음성 듣기"), down = downloadLink(v.sound);
-  play.className = "listenlink";
-  document.getElementById("soundlinks").replaceChildren(play, ...(down ? [linkTo(down, "음성 내려받기")] : []));
+function openSmall(title, ...kids) {
+  document.getElementById("soundname").textContent = title;
+  document.getElementById("soundlinks").replaceChildren(...kids);
   sound.showModal();
   history.pushState({ sound: true }, "");
+}
+function openSound(v) {
+  const play = linkTo(v.sound, "음성 듣기"), down = downloadLink(v.sound);
+  play.className = "listenlink";
+  openSmall(v.title, play, ...(down ? [linkTo(down, "음성 내려받기")] : []));
 }
 sound.querySelector(".close").innerHTML = X;
 sound.querySelector(".close").onclick = () => sound.close();
@@ -303,6 +317,31 @@ C.categories.forEach(build);
 if (last) place(last);
 else firstSaved.then(place);
 freshSaved.then(v => v && place(v));
+
+// 홈 화면에 앱으로 설치하기. 설치할 수 있는 브라우저에서만 아래쪽에 버튼이 나온다.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.error(e));
+const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true, install = document.getElementById("install");
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let ask = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; install.hidden = false; });
+addEventListener("appinstalled", () => { install.hidden = true; });
+// 아이폰은 버튼으로 바로 설치할 수 없어 방법을 알려 준다. 카카오톡 같은 앱 안의 브라우저에서는 설치할 수 없다.
+if (apple && !inApp && !/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) install.hidden = false;
+install.onclick = () => {
+  if (ask) { ask.prompt(); ask = null; install.hidden = true; return; } // 설치 창은 한 번만 띄울 수 있다. 취소하면 브라우저가 다시 알려 줄 때 버튼이 나온다.
+  openSmall("앱으로 설치", el("ol", "how", el("li", "", "브라우저의 공유 버튼(네모에서 위로 나가는 화살표)을 누릅니다. 보이지 않으면 점 세 개 버튼을 먼저 누릅니다."), el("li", "", "'홈 화면에 추가'를 누릅니다."), el("li", "", "오른쪽 위의 '추가'를 누릅니다.")));
+};
+if (inApp) {
+  // 앱에는 뒤로 가기 버튼이 없을 수 있어 관리자 페이지는 따로 연다.
+  const admin = document.querySelector(".admin");
+  if (C.admin) { admin.href = C.admin; admin.target = "_blank"; admin.rel = "noopener"; }
+  // 앱은 닫지 않고 며칠씩 떠 있을 수 있다. 30분 넘게 두었다가 다시 열면 새 말씀을 불러온다.
+  let left = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) left = Date.now();
+    else if (Date.now() - left > 18e5 && navigator.onLine && !document.querySelector("dialog[open]")) location.reload();
+  });
+}
 </script>
 </body>
 </html>
