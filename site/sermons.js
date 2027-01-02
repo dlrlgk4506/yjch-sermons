@@ -126,7 +126,13 @@ function parse(file, category) {
 // 관리자 페이지에서 말씀에 붙인 음성. 추가한 말씀과 같은 시트 탭에 이 종류로 저장하고, 폴더 ID 칸에 말씀의 ID를 넣는다.
 const SOUND = "음성";
 const driveId = link => (link.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]+)/i) || [])[1] || "";
-const downloadLink = link => driveId(link) && `https://drive.google.com/uc?export=download&id=${driveId(link)}`;
+// 음성을 바로 내려받는 주소. 선교회 mp3는 선교회 사이트의 "음성 다운로드" 주소를 쓴다. 다른 사이트의 파일은 브라우저가 내려받지 않고 재생하므로 빈 값을 돌려준다.
+function downloadLink(link, title) {
+  if (driveId(link)) return `https://drive.google.com/uc?export=download&id=${driveId(link)}`;
+  const m = link.match(/^https?:\/\/tv\.jbch\.org\/(mp3\/[\w/-]+\.mp3)$/i);
+  const name = title.normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
+  return m ? `https://tv.jbch.org/mp3/download.php?swPath=2&strUfile=${m[1]}&strOfile=${encodeURIComponent(name)}` : "";
+}
 
 // 관리자 페이지에서 직접 추가한 말씀
 function parseAdded(v) {

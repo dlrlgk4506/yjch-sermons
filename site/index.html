@@ -191,7 +191,7 @@ pop.onclose = () => { if (history.state?.pop) history.back(); };
 const sound = document.querySelector("dialog.sound");
 function openSound(v) {
   document.getElementById("soundname").textContent = v.title;
-  const play = linkTo(v.sound, "음성 듣기"), down = downloadLink(v.sound);
+  const play = linkTo(v.sound, "음성 듣기"), down = downloadLink(v.sound, v.title);
   play.className = "listenlink";
   document.getElementById("soundlinks").replaceChildren(play, ...(down ? [linkTo(down, "음성 내려받기")] : []));
   sound.showModal();
