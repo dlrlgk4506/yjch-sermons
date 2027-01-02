@@ -12,7 +12,6 @@ window.SERMON_CONFIG = {
   categories: [
     { title: "주일말씀", folders: ["19vCvicQ5q6ZcF0499IhOLJOSBuKZhpy6"] },
     { title: "수요말씀", folders: [] },
-    { title: "특별집회", folders: [] },
     { title: "생활말씀", folders: [] },
     { title: "행사", folders: [] }
   ]
