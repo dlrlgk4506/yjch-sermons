@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>말씀 관리</title>
+</head>
+<body>
+<p id="text">관리자 페이지로 이동하고 있습니다.</p>
+<script src="config.js"></script>
+<script>
+const url = window.SERMON_CONFIG.admin;
+if (url) location.replace(url);
+else document.getElementById("text").textContent = "관리자 페이지가 아직 연결되지 않았습니다.";
+</script>
+</body>
+</html>

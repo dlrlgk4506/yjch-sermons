@@ -2,6 +2,11 @@
 window.SERMON_CONFIG = {
   apiKey: "__DRIVE_API_KEY__",
 
+  // Apps Script 웹 앱 주소입니다. store는 말씀 페이지가 읽는 공개 배포, admin은 구글 로그인이 필요한 관리자 배포입니다.
+  // store를 비워 두면 드라이브 목록만 최신순으로 나옵니다.
+  store: "",
+  admin: "",
+
   // 화면에 나오는 순서입니다. folders에 구글 드라이브 폴더 ID를 넣으면 그 안의 영상과 음성이 최신순으로 나옵니다.
   // 여러 개는 쉼표로 이어 넣습니다. 비워 두면 검은 예시 화면 하나가 나옵니다.
   categories: [

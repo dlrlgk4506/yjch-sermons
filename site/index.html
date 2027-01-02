@@ -41,73 +41,20 @@ h2{font-size:24px;line-height:1.3}
 <main id="content"></main>
 <footer>대한예수교침례회 양주교회</footer>
 <script src="config.js"></script>
+<script src="sermons.js"></script>
 <script>
 "use strict";
-const C = window.SERMON_CONFIG;
-
-function el(tag, cls, ...kids) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  n.append(...kids);
-  return n;
-}
-
-async function readFolders(ids) {
-  const files = [];
-  let page = "";
-  do {
-    const p = new URLSearchParams({
-      key: C.apiKey, pageSize: "1000", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
-      q: `(${ids.map(id => `'${id}' in parents`).join(" or ")}) and trashed = false and (mimeType contains 'video/' or mimeType contains 'audio/')`,
-      fields: "nextPageToken,files(id,name,mimeType,createdTime)"
-    });
-    if (page) p.set("pageToken", page);
-    const r = await fetch("https://www.googleapis.com/drive/v3/files?" + p, {
-      referrerPolicy: "no-referrer-when-downgrade" // 키의 웹사이트 제한이 전체 주소로 걸려 있어도 통과하게 한다.
-    });
-    if (!r.ok) throw new Error("Drive API " + r.status);
-    const d = await r.json();
-    files.push(...d.files);
-    page = d.nextPageToken || "";
-  } while (page);
-  return files;
-}
-
-// 파일 이름에서 날짜, 제목, 강사를 읽는다.
-//   정리 후: "0104 주일말씀 교회와 성도에게 주신 사명 박수휘P.mp4"
-//   정리 전: "2026-01-11 10-57-56.mp4" (제목이 없으면 종류 이름을 쓴다)
-function parse(file, category) {
-  let s = file.name.normalize("NFC").replace(/\.?(mp4|mov|m4v|mkv|avi|mp3|m4a|wav)$/i, "").trim();
-  const made = new Date(file.createdTime);
-  let y, mo = 0, d = 0, m, speaker = "";
-  if (m = s.match(/^(\d{4})-(\d\d)-(\d\d)(?:[ _]\d\d-\d\d-\d\d)?[ _]*/)) [y, mo, d] = [+m[1], +m[2], +m[3]];
-  else if (m = s.match(/^(\d{4})\. ?(\d{1,2})\. ?(\d{1,2})(?!\d)\.?(?: ?(?:오전|오후) ?\d+[_:]\d+(?:[_:]\d+)?)?[ _]*/)) [y, mo, d] = [+m[1], +m[2], +m[3]];
-  else if (m = s.match(/^(0[1-9]|1[0-2])([0-2]\d|3[01])(?=\s)\s*/)) [mo, d] = [+m[1], +m[2]];
-  if (m) s = s.slice(m[0].length);
-  else if (m = s.match(/^(\d{1,2})월/)) mo = +m[1];
-  // 이름에 연도가 없으면 올린 날보다 늦지 않은 가장 가까운 해로 본다.
-  if (!y) y = made.getFullYear() - (mo && new Date(made.getFullYear(), mo - 1, d || 1) - made > 864e5 ? 1 : 0);
-  if (m = s.match(/(?:^|[\s_])([가-힣]{2,4})([PE])(?=$|[\s_])/)) {
-    speaker = m[1] + (m[2] === "P" ? " 목사" : " 전도사");
-    s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length);
-  }
-  s = s.replace(/_/g, " ").replace(/^\s*(양주교회)?주일말씀(?=\s|$)/, "").replace(/생명의말씀선교회.*$/, "").trim();
-  return {
-    id: file.id, audio: file.mimeType.startsWith("audio/"), title: s || category, speaker,
-    date: !mo ? "" : d ? `${y}년 ${mo}월 ${d}일` : `${y}년 ${mo}월`,
-    time: mo ? +new Date(y, mo - 1, d || 1) : +made
-  };
-}
-
 function card(v) {
   const pic = el("span", "pic"), a = el("a", "card", pic);
-  const img = new Image();
-  img.alt = ""; img.loading = "lazy";
-  img.onerror = () => img.remove();
-  img.src = `https://drive.google.com/thumbnail?id=${v.id}&sz=w640`;
-  pic.append(img);
+  if (v.pic) {
+    const img = new Image();
+    img.alt = ""; img.loading = "lazy";
+    img.onerror = () => img.remove();
+    img.src = v.pic;
+    pic.append(img);
+  }
   a.append(el("span", "date", [v.date, v.speaker].filter(Boolean).join(" · ")), el("span", "name", v.title));
-  a.href = `https://drive.google.com/file/d/${v.id}/view`;
+  a.href = v.link;
   a.target = "_blank"; a.rel = "noopener";
   return el("li", "", a);
 }
@@ -133,21 +80,35 @@ async function build(c) {
   list.addEventListener("scroll", sync, { passive: true }); addEventListener("resize", sync);
   document.getElementById("content").append(sec);
   move.hidden = true;
-  if (!c.folders.length) { list.append(sample()); return; }
   const msg = el("p", "msg", "불러오고 있습니다.");
   list.before(msg);
-  try {
-    const all = (await readFolders(c.folders)).map(f => parse(f, c.title));
-    // 같은 말씀의 영상과 음성이 함께 있으면 영상만 보여 준다.
-    const items = all.filter(v => !v.audio || !all.some(x => !x.audio && x.date === v.date && x.title === v.title)).sort((a, b) => b.time - a.time || a.title.localeCompare(b.title, "ko", { numeric: true }));
-    msg.remove();
-    list.append(...(items.length ? items.map(card) : [sample()]));
+  let files = [], failed = false, shown = "";
+  const draw = saved => {
+    const key = JSON.stringify([saved.added, saved.order[c.title]]);
+    if (key === shown) return;
+    shown = key;
+    const items = arrange(c, files, saved.added, saved.order[c.title]);
+    if (failed) msg.textContent = "목록을 불러오지 못했습니다. 잠시 뒤 페이지를 새로 열어 주세요.";
+    else msg.remove();
+    list.replaceChildren(...(items.length ? items.map(card) : failed ? [] : [sample()]));
     sync();
-  } catch (e) {
-    console.error(e);
-    msg.textContent = "목록을 불러오지 못했습니다. 잠시 뒤 페이지를 새로 열어 주세요.";
-  }
+  };
+  const [first] = await Promise.all([firstSaved, c.folders.length && readFolders(c.folders).then(f => { files = f; }, e => { console.error(e); failed = true; })]);
+  draw(first);
+  freshSaved.then(v => v && draw(v));
 }
+
+// 관리자 페이지에서 저장한 순서와 추가한 말씀. 지난번에 받은 내용으로 먼저 그리고, 새 내용이 오면 바꾼다.
+const KEY = "yjch-sermons-saved", EMPTY = { added: [], order: {} };
+const freshSaved = !C.store ? Promise.resolve(EMPTY) : fetch(C.store, { signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(d => {
+  if (!d.ok) throw new Error(d.message);
+  const v = { added: d.added, order: d.order };
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저 */ }
+  return v;
+}).catch(e => { console.error(e); return null; });
+let last = null;
+try { last = C.store && JSON.parse(localStorage.getItem(KEY)); } catch { /* 저장이 막힌 브라우저 */ }
+const firstSaved = last || Promise.race([freshSaved, new Promise(r => setTimeout(r, 5000))]).then(v => v || EMPTY);
 C.categories.forEach(build);
 </script>
 </body>
