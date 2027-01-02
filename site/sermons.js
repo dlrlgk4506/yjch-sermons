@@ -127,11 +127,10 @@ function parse(file, category) {
 const SOUND = "음성";
 const driveId = link => (link.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]+)/i) || [])[1] || "";
 // 음성을 바로 내려받는 주소. 선교회 mp3는 선교회 사이트의 "음성 다운로드" 주소를 쓴다. 다른 사이트의 파일은 브라우저가 내려받지 않고 재생하므로 빈 값을 돌려준다.
-function downloadLink(link, title) {
+function downloadLink(link) {
   if (driveId(link)) return `https://drive.google.com/uc?export=download&id=${driveId(link)}`;
-  const m = link.match(/^https?:\/\/tv\.jbch\.org\/(mp3\/[\w/-]+\.mp3)$/i);
-  const name = title.normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
-  return m ? `https://tv.jbch.org/mp3/download.php?swPath=2&strUfile=${m[1]}&strOfile=${encodeURIComponent(name)}` : "";
+  const m = link.match(/^https?:\/\/tv\.jbch\.org\/(mp3\/(?:[\w-]+\/)*([\w-]+)\.mp3)$/i); // 한글 이름은 브라우저가 못 읽어 확장자까지 사라질 수 있어 원래 파일 이름을 쓴다.
+  return m ? `https://tv.jbch.org/mp3/download.php?swPath=2&strUfile=${m[1]}&strOfile=${m[2]}` : "";
 }
 
 // 관리자 페이지에서 직접 추가한 말씀
