@@ -43,6 +43,13 @@ async function readDrive(c) {
   return { files, groups };
 }
 
+// 관리자 페이지에서 정한 종류 순서. 다른 순서와 같은 시트 탭에 이 이름으로 저장한다. 저장한 뒤 새로 생긴 종류는 맨 뒤에 놓는다.
+const PLACE = "종류 순서";
+function placed(order) {
+  const at = c => { const i = (order[PLACE] || []).indexOf(c.id); return i < 0 ? 1e9 : i; };
+  return [...C.categories].sort((a, b) => at(a) - at(b));
+}
+
 // 저장소에서 받은 내용. 예전 형식에 없는 칸은 비워 둔다.
 const normal = d => ({ v: d.v || 1, added: d.added || [], order: d.order || {}, folders: d.folders || [], pics: d.pics || {} });
 

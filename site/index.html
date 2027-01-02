@@ -162,6 +162,16 @@ pop.onclick = e => { if (e.target === pop) pop.close(); };
 pop.onclose = () => { if (history.state?.pop) history.back(); };
 addEventListener("popstate", () => { if (pop.open) pop.close(); const f = popNext; popNext = null; if (f) setTimeout(f); });
 
+// 종류를 저장된 순서대로 놓는다. 이미 그 순서면 건드리지 않는다.
+const sections = new Map();
+function place(saved) {
+  const main = document.getElementById("content"), want = placed(saved.order).map(c => sections.get(c));
+  if (want.every((s, i) => main.children[i] === s)) return;
+  const slides = want.map(s => s.querySelector(".slide")), at = slides.map(s => s.scrollLeft);
+  main.replaceChildren(...want);
+  slides.forEach((s, i) => { s.scrollLeft = at[i]; }); // 옮기면 옆으로 넘긴 위치가 처음으로 돌아간다.
+}
+
 async function build(c) {
   const list = el("ul", "slide"), prev = arrow(-1, `${c.title} 이전`), next = arrow(1, `${c.title} 다음`), move = el("div", "move", prev, next);
   const all = el("button");
@@ -205,6 +215,7 @@ async function build(c) {
   const go = n => list.scrollBy({ left: n * list.clientWidth * .7, behavior: smooth() });
   prev.onclick = () => go(-1); next.onclick = () => go(1);
   list.addEventListener("scroll", sync, { passive: true }); addEventListener("resize", sync);
+  sections.set(c, sec);
   document.getElementById("content").append(sec);
   move.hidden = true;
   const msg = el("p", "msg", "불러오고 있습니다.");
@@ -248,6 +259,9 @@ let last = null;
 try { last = C.store && JSON.parse(localStorage.getItem(KEY)); if (last) last = normal(last); } catch { /* 저장이 막힌 브라우저 */ }
 const firstSaved = last || Promise.race([freshSaved, new Promise(r => setTimeout(r, 5000))]).then(v => v || EMPTY);
 C.categories.forEach(build);
+if (last) place(last);
+else firstSaved.then(place);
+freshSaved.then(v => v && place(v));
 </script>
 </body>
 </html>

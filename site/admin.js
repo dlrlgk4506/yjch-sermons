@@ -9,7 +9,7 @@ document.body.insertAdjacentHTML("afterbegin", `
     <div class="tabs" role="group" aria-label="말씀 종류"></div>
     <p class="warn" id="old" hidden>폴더 만들기와 섬네일 변경은 구글 시트의 Apps Script 코드를 새 버전으로 바꾼 뒤부터 쓸 수 있습니다.</p>
     <div class="path" id="path" hidden><button id="back">목록으로</button><h2 id="inside"></h2></div>
-    <div class="tools"><button id="addfolder" class="main">폴더 만들기</button><button id="add" class="main">말씀 추가</button><button id="reset">최신순으로 되돌리기</button></div>
+    <div class="tools"><button id="addfolder" class="main">폴더 만들기</button><button id="add" class="main">말씀 추가</button><button id="reset">최신순으로 되돌리기</button><button id="places">종류 순서 바꾸기</button></div>
     <p class="note" id="note" role="status"></p>
     <ol id="list"></ol>
   </div>
@@ -35,6 +35,15 @@ document.body.insertAdjacentHTML("afterbegin", `
     <p class="note">이름 끝의 P는 목사, E는 전도사로 나옵니다. 말씀을 넣기 전까지는 말씀 페이지에 나오지 않습니다.</p>
     <p class="err" role="alert" hidden></p>
     <div class="end"><button type="button" id="fclose">취소</button><button class="main">저장</button></div>
+  </form>
+</dialog>
+<dialog id="cbox" aria-labelledby="cboxname">
+  <form id="cedit">
+    <h2 id="cboxname">종류 순서 바꾸기</h2>
+    <p class="note">말씀 페이지에 위에서부터 이 순서로 나옵니다.</p>
+    <ol id="clist"></ol>
+    <p class="err" role="alert" hidden></p>
+    <div class="end"><button type="button" id="cclose">취소</button><button class="main">저장</button></div>
   </form>
 </dialog>
 <dialog id="pbox" aria-labelledby="pboxname">
@@ -104,7 +113,7 @@ function listOf(key) {
 }
 
 function draw() {
-  document.querySelector(".tabs").replaceChildren(...C.categories.map(c => {
+  document.querySelector(".tabs").replaceChildren(...placed(saved.order).map(c => {
     const b = el("button", "", c.title);
     b.setAttribute("aria-pressed", c === now);
     b.onclick = () => { now = c; inside = ""; draw(); };
@@ -127,6 +136,37 @@ function draw() {
   $("reset").disabled = !ready || !(draft[key] || saved.order[key]);
   $("list").replaceChildren(...all.map((v, i) => row(key, all, v, i, ready)));
 }
+
+// 위로, 아래로 버튼. total이 0이면 둘 다 누를 수 없다.
+function steps(title, i, total, move) {
+  return [[-1, "up", "위로", "M4 12.5l6-6 6 6"], [1, "down", "아래로", "M4 7.5l6 6 6-6"]].map(([by, act, name, path]) => {
+    const b = el("button", "step");
+    b.type = "button"; b.dataset.act = act; b.setAttribute("aria-label", `${title} ${name}`);
+    b.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    b.disabled = i + by < 0 || i + by >= total; b.onclick = () => move(i + by, act);
+    return b;
+  });
+}
+
+// 종류 순서
+let places = [];
+function drawPlaces() {
+  $("clist").replaceChildren(...places.map((c, i) => el("li", "", el("div", "what", c.title), el("div", "acts", ...steps(c.title, i, places.length, (to, act) => {
+    places.splice(to, 0, ...places.splice(i, 1));
+    drawPlaces();
+    const r = $("clist").children[to];
+    (r.querySelector(`[data-act=${act}]:enabled`) || r.querySelector(".step:enabled")).focus();
+  })))));
+}
+$("places").onclick = () => { places = placed(saved.order); error($("cedit"), ""); drawPlaces(); $("cbox").showModal(); };
+$("cclose").onclick = () => $("cbox").close();
+$("cedit").onsubmit = async e => {
+  e.preventDefault(); error($("cedit"), "");
+  try {
+    await send({ action: "order", category: PLACE, ids: places.map(c => c.id) });
+    $("cbox").close(); draw(); toast("종류 순서를 저장했습니다.");
+  } catch (x) { error($("cedit"), x.message); }
+};
 
 function row(key, all, v, i, ready) {
   const a = el(v.items ? "button" : "a", v.items ? "open" : "", v.items ? v.name : v.title);
@@ -167,14 +207,7 @@ function row(key, all, v, i, ready) {
   pick.dataset.act = "pick"; pick.setAttribute("aria-label", `${v.title} 순서`);
   pick.append(...all.map((_, n) => new Option(n + 1, n, false, n === i)));
   pick.disabled = !ready; pick.onchange = () => move(+pick.value, "pick");
-  const step = (by, act, name, path) => {
-    const b = el("button", "step");
-    b.dataset.act = act; b.setAttribute("aria-label", `${v.title} ${name}`);
-    b.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-    b.disabled = !ready || !all[i + by]; b.onclick = () => move(i + by, act);
-    return b;
-  };
-  acts.append(pick, step(-1, "up", "위로", "M4 12.5l6-6 6 6"), step(1, "down", "아래로", "M4 7.5l6 6 6-6"));
+  acts.append(pick, ...steps(v.title, i, ready ? all.length : 0, move));
   return el("li", "", pic, what, acts);
 }
 

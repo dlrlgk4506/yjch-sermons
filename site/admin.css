@@ -53,3 +53,6 @@ li .what{flex-basis:180px}
 input[type=file]{height:auto;padding:10px 12px}
 .end{flex-wrap:wrap}
 #porig{margin-right:auto}
+#clist{margin:0}
+#clist li{flex-wrap:nowrap;padding:8px 0}
+#clist .what{flex:1;font-weight:700}
