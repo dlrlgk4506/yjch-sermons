@@ -6,6 +6,6 @@
 <script src="sermons.js"></script>
 <script>
 // 관리자 페이지가 숨겨 여는 페이지. 누구나 볼 수 있는 말씀 목록만 전달한다.
-if (parent !== window) for (const c of C.categories) if (c.folders.length)
-  readFolders(c.folders).then(files => parent.postMessage({ title: c.title, files }, "*"), e => { console.error(e); parent.postMessage({ title: c.title }, "*"); });
+if (parent !== window) for (const c of C.categories) if (inDrive(c))
+  readDrive(c).then(d => parent.postMessage({ title: c.title, ...d }, "*"), e => { console.error(e); parent.postMessage({ title: c.title }, "*"); });
 </script>

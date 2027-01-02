@@ -10,13 +10,14 @@ function el(tag, cls, ...kids) {
   return n;
 }
 
-async function readFolders(ids) {
+const FOLDER_TYPE = "mimeType = 'application/vnd.google-apps.folder'", MEDIA_TYPE = "(mimeType contains 'video/' or mimeType contains 'audio/')";
+async function readFolders(ids, type = MEDIA_TYPE) {
   const files = [];
   let page = "";
   do {
     const p = new URLSearchParams({
       key: C.apiKey, pageSize: "1000", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
-      q: `(${ids.map(id => `'${id}' in parents`).join(" or ")}) and trashed = false and (mimeType contains 'video/' or mimeType contains 'audio/')`,
+      q: `(${ids.map(id => `'${id}' in parents`).join(" or ")}) and trashed = false and ${type}`,
       fields: "nextPageToken,files(id,name,mimeType,createdTime)"
     });
     if (page) p.set("pageToken", page);
@@ -29,6 +30,64 @@ async function readFolders(ids) {
     page = d.nextPageToken || "";
   } while (page);
   return files;
+}
+
+// 한 종류의 드라이브 내용. files는 바로 보이는 말씀, groups는 하위 폴더와 그 안의 말씀이다.
+const inDrive = c => c.folders.length > 0 || !!c.groupFolder;
+async function readDrive(c) {
+  const top = [...c.folders, ...(c.groupFolder ? [c.groupFolder] : [])];
+  const [files, groups] = await Promise.all([
+    top.length ? readFolders(top) : [],
+    c.groupFolder ? readFolders([c.groupFolder], FOLDER_TYPE).then(a => Promise.all(a.map(async g => ({ ...g, files: await readFolders([g.id]) })))) : []
+  ]);
+  return { files, groups };
+}
+
+// 저장소에서 받은 내용. 예전 형식에 없는 칸은 비워 둔다.
+const normal = d => ({ v: d.v || 1, added: d.added || [], order: d.order || {}, folders: d.folders || [], pics: d.pics || {} });
+
+// 관리자 페이지에서 바꾼 섬네일. 한꺼번에 모아 받고, 받은 사진은 브라우저에 저장해 둔다.
+let fetchPics = keys => fetch(`${C.store}?pics=${keys.join(",")}`, { signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(d => d.images || {});
+const picJobs = new Map();
+let picQueue = [];
+function askPic(key) {
+  return new Promise((ok, no) => {
+    if (!picQueue.length) setTimeout(() => {
+      const all = picQueue;
+      picQueue = [];
+      for (let i = 0; i < all.length; i += 20) {
+        const part = all.slice(i, i + 20);
+        fetchPics(part.map(x => x.key)).then(d => part.forEach(x => d[x.key] ? x.ok(d[x.key]) : x.no(new Error("사진 없음"))), e => part.forEach(x => x.no(e)));
+      }
+    }, 30);
+    picQueue.push({ key, ok, no });
+  });
+}
+async function loadPic(key) {
+  let box = null;
+  const url = `${location.origin}/yjch-pic/${key}`;
+  try { box = await caches.open("yjch-pics"); const hit = await box.match(url); if (hit) return await hit.text(); } catch { /* 저장이 막힌 브라우저 */ }
+  const data = await askPic(key);
+  if (box) box.put(url, new Response(data)).catch(() => {});
+  return data;
+}
+function getPic(key) {
+  if (!picJobs.has(key)) picJobs.set(key, loadPic(key).catch(e => { picJobs.delete(key); throw e; }));
+  return picJobs.get(key);
+}
+const jpeg = data => "data:image/jpeg;base64," + data;
+// 말씀의 섬네일을 box에 넣는다. 바꾼 사진을 받지 못하면 원래 섬네일을 보여 준다.
+function showPic(box, v) {
+  const add = src => {
+    if (!src) return;
+    const img = new Image();
+    img.alt = ""; img.loading = "lazy";
+    img.onerror = () => img.remove();
+    img.src = src;
+    box.prepend(img);
+  };
+  if (v.custom) getPic(v.custom).then(d => add(jpeg(d)), e => { console.error(e); add(v.pic); });
+  else add(v.pic);
 }
 
 // 파일 이름에서 날짜, 제목, 강사를 읽는다.
@@ -69,20 +128,41 @@ function parseAdded(v) {
   };
 }
 
-// 드라이브 말씀과 추가한 말씀을 합쳐 화면에 나올 순서로 돌려준다. order는 저장된 ID 순서다.
-function arrange(c, files, added, order) {
-  const all = files.map(f => parse(f, c.title));
-  // 같은 말씀의 영상과 음성이 함께 있으면 영상만 보여 준다.
-  const items = all.filter(v => !v.audio || !all.some(x => !x.audio && x.date === v.date && x.title === v.title))
-    .concat(added.filter(v => v.category === c.title).map(parseAdded))
-    .sort((a, b) => b.time - a.time || a.title.localeCompare(b.title, "ko", { numeric: true }));
+const byTitle = (a, b) => a.title.localeCompare(b.title, "ko", { numeric: true });
+const newest = (a, b) => b.time - a.time || (b.made || 0) - (a.made || 0) || byTitle(a, b);
+// 폴더 안에서는 1일차, 2일차 순서로 놓고, 일차가 없는 말씀은 그 뒤에 날짜순으로 놓는다.
+const dayOf = v => +(v.title.match(/^(\d+)일차/)?.[1] ?? 1e9);
+const byDay = (a, b) => dayOf(a) - dayOf(b) || (dayOf(a) < 1e9 ? 0 : a.time - b.time) || byTitle(a, b);
+
+// 저장된 ID 순서(order)대로 놓는다. 순서를 저장한 뒤 새로 올라온 것은 기본 순서에서 그보다 뒤인 것 바로 앞에 넣는다.
+function sortItems(items, order, cmp) {
+  items.sort(cmp);
   if (!order) return items;
   const pos = new Map(order.map((id, i) => [id, i]));
   const out = items.filter(v => pos.has(v.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
-  // 순서를 저장한 뒤 새로 올라온 말씀은 그보다 오래된 말씀 바로 앞에 넣는다. 가장 새 말씀이면 맨 앞이 된다.
   for (const v of items) if (!pos.has(v.id)) {
-    const i = out.findIndex(x => x.time < v.time);
+    const i = out.findIndex(x => cmp(v, x) < 0);
     out.splice(i < 0 ? out.length : i, 0, v);
   }
   return out;
+}
+
+// 드라이브 말씀과 추가한 말씀을 합쳐 화면에 나올 순서로 돌려준다.
+// 폴더는 items에 그 안의 말씀이 들어 있다. custom은 바꾼 섬네일의 사진 ID다.
+function arrange(c, drive, saved) {
+  const mine = saved.added.filter(v => v.category === c.title);
+  const list = (files, added) => {
+    const all = files.map(f => parse(f, c.title));
+    // 같은 말씀의 영상과 음성이 함께 있으면 영상만 보여 준다.
+    return all.filter(v => !v.audio || !all.some(x => !x.audio && x.date === v.date && x.title === v.title))
+      .concat(added.map(parseAdded)).map(v => ({ ...v, custom: saved.pics[v.id] }));
+  };
+  const made = !c.groupFolder ? [] : saved.folders.filter(f => f.category === c.title).map(f => ({ id: f.id, name: f.name, createdTime: f.date, mimeType: "", files: [], own: f }));
+  const groups = [...drive.groups, ...made].map(g => {
+    const items = sortItems(list(g.files, mine.filter(v => v.folder === g.id)), saved.order[g.id], byDay), first = items[0];
+    const { title, speaker, date, time } = parse(g, c.title);
+    return { id: g.id, name: g.name, own: g.own, title, speaker, date, time, made: +new Date(g.createdTime), items, pic: first?.pic || "", custom: saved.pics[g.id] || first?.custom };
+  });
+  const known = new Set(groups.map(g => g.id));
+  return sortItems([...groups, ...list(drive.files, mine.filter(v => !known.has(v.folder)))], saved.order[c.title], newest);
 }

@@ -13,6 +13,8 @@ window.SERMON_CONFIG = {
     { title: "주일말씀", folders: ["19vCvicQ5q6ZcF0499IhOLJOSBuKZhpy6"] },
     { title: "수요말씀", folders: [] },
     { title: "생활말씀", folders: [] },
+    // groupFolder는 그 안의 하위 폴더 하나가 카드 하나가 됩니다. 누르면 폴더 안의 말씀이 펼쳐집니다.
+    { title: "전도집회", folders: [], groupFolder: "1TZ8ESlZvT7pNlkS2nVPA2Mz7LObv3adJ" },
     { title: "행사", folders: [] }
   ]
 };
