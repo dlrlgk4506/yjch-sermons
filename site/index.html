@@ -37,7 +37,10 @@ h2{font-size:24px;line-height:1.3}
 .card a::after,.titles :is(a,button.go)::after{content:"";position:absolute;inset:0;border-radius:8px}
 .card a:focus-visible::after{outline:3px solid #c76b1c;outline-offset:3px}
 .titles :is(a,button.go):focus-visible::after{outline:3px solid #c76b1c;outline-offset:-3px}
-.listen{position:relative;z-index:1;display:inline-grid;place-items:center;width:40px;height:40px;margin:-9px 0 -9px 2px;padding:0;border:0;border-radius:50%;background:none;color:var(--green);vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.listen{position:relative;z-index:1;display:inline-grid;place-items:center;width:40px;height:40px;margin:-7px -9px -7px 0;flex:none;padding:0;border:0;border-radius:50%;background:none;color:var(--green);vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}
+div.card .name{display:flex;align-items:flex-start;justify-content:space-between;gap:8px} /* 오디오 아이콘은 제목 길이와 상관없이 오른쪽 끝에 둔다. */
+.titles li>:first-child{flex:1}
+.titles .listen,.titles .gap{align-self:flex-start;flex:none;width:40px;margin-inline:-8px -9px}
 .sound{width:min(400px,calc(100vw - 32px));height:fit-content;padding:16px 20px 22px}
 .sound .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .sound h2{padding-top:7px;font-size:20px;line-height:1.4}
@@ -107,7 +110,7 @@ function linkTo(href, text) {
   a.href = href; a.target = "_blank"; a.rel = "noopener";
   return a;
 }
-// 음성이 있는 말씀의 제목 끝에 붙는 오디오 아이콘
+// 음성이 있는 말씀의 오른쪽 끝에 붙는 오디오 아이콘
 function listen(v) {
   if (!v.sound) return [];
   const b = el("button", "listen");
@@ -131,7 +134,7 @@ function folderCard(v, panel, toggle) {
 function card(v) {
   const pic = el("span", "pic"), box = el("div", "card", pic, ...about(v)), name = box.querySelector(".name");
   showPic(pic, v);
-  name.replaceChildren(linkTo(v.link, v.title), ...listen(v)); // 링크는 카드 전체를 덮고, 오디오 아이콘만 그 위에 있다.
+  name.replaceChildren(linkTo(v.link, v.title), ...listen(v)); // 링크는 카드 전체를 덮고, 오른쪽 끝의 오디오 아이콘만 그 위에 있다.
   return el("li", "", box);
 }
 const sample = () => el("li", "", el("div", "card", el("span", "pic"), el("span", "date", "날짜"), el("span", "name", "준비 중입니다")));
@@ -154,7 +157,7 @@ function drawPop() {
   titles.replaceChildren(hit.length ? el("ul", "", ...hit.map(v => {
     const a = v.open ? el("button", "go", v.text) : linkTo(v.link, v.text);
     if (v.open) { a.type = "button"; a.onclick = () => { popNext = v.open; pop.close(); }; }
-    return el("li", "", el("span", "", a, ...listen(v)), el("time", "", v.day.slice(popYear ? 1 : 0).join("."))); // 연도를 고르면 월과 일만
+    return el("li", "", el("span", "", a), el("time", "", v.day.slice(popYear ? 1 : 0).join(".")), ...(v.sound ? listen(v) : popItems.some(x => x.sound) ? [el("span", "gap")] : [])); // 연도를 고르면 월과 일만
   })) : el("p", "", popItems.length ? "찾는 제목이 없습니다." : popEmpty));
 }
 let popNext = null; // 팝업이 닫힌 뒤에 할 일
