@@ -21,4 +21,7 @@ assert.equal(s.post({ action: "read" }).added[0].date, "2026-05-03");
 assert.deepEqual(s.post({ action: "delete", id }).added, []);
 assert.equal(s.post({ action: "delete", id }).code, "input");
 assert.equal(s.post().code, "input");
+const code = require("fs").readFileSync(require("path").join(__dirname, "../apps-script/Code.gs"), "utf8");
+// 로그인 확인을 거치지 않고 웹에서 부를 수 있는 함수가 없어야 한다.
+assert.deepEqual([...code.matchAll(/^(?:async )?function\s+(\w+)/gm)].map(m => m[1]).filter(n => !n.endsWith("_")), ["doGet", "admin"]);
 console.log("통과");
