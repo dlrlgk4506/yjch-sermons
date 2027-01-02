@@ -123,14 +123,19 @@ function parse(file, category) {
   };
 }
 
+// 관리자 페이지에서 말씀에 붙인 음성. 추가한 말씀과 같은 시트 탭에 이 종류로 저장하고, 폴더 ID 칸에 말씀의 ID를 넣는다.
+const SOUND = "음성";
+const driveId = link => (link.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]+)/i) || [])[1] || "";
+const downloadLink = link => driveId(link) && `https://drive.google.com/uc?export=download&id=${driveId(link)}`;
+
 // 관리자 페이지에서 직접 추가한 말씀
 function parseAdded(v) {
   const [y, mo, d] = v.date.split("-").map(Number);
   const yt = v.link.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i);
-  const gd = v.link.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=)([\w-]+)/i);
+  const gd = driveId(v.link);
   return {
     id: v.id, added: v, link: v.link, title: v.title, speaker: "",
-    pic: yt ? `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` : gd ? drivePic(gd[1]) : "",
+    pic: yt ? `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` : gd ? drivePic(gd) : "",
     date: `${y}년 ${mo}월 ${d}일`, time: +new Date(y, mo - 1, d)
   };
 }
@@ -160,9 +165,12 @@ function arrange(c, drive, saved) {
   const mine = saved.added.filter(v => v.category === c.title);
   const list = (files, added) => {
     const all = files.map(f => parse(f, c.title));
-    // 같은 말씀의 영상과 음성이 함께 있으면 영상만 보여 준다.
-    return all.filter(v => !v.audio || !all.some(x => !x.audio && x.date === v.date && x.title === v.title))
-      .concat(added.map(parseAdded)).map(v => ({ ...v, custom: saved.pics[v.id] }));
+    // 같은 말씀의 영상과 음성이 함께 있으면 영상만 보여 주고 음성은 sound로 붙인다. 관리자 페이지에서 붙인 음성이 먼저다.
+    const same = (x, v) => x.audio !== v.audio && x.date === v.date && x.title === v.title;
+    return all.filter(v => !v.audio || !all.some(x => same(x, v))).concat(added.map(parseAdded)).map(v => {
+      const own = saved.added.find(x => x.category === SOUND && x.folder === v.id), twin = v.added || v.audio ? null : all.find(x => same(x, v));
+      return { ...v, custom: saved.pics[v.id], ownSound: own, sound: own?.link || twin?.link || "" };
+    });
   };
   const made = !c.groupFolder ? [] : saved.folders.filter(f => f.category === c.title).map(f => ({ id: f.id, name: f.name, createdTime: f.date, mimeType: "", files: [], own: f }));
   const groups = [...drive.groups, ...made].map(g => {

@@ -7,7 +7,7 @@ document.body.insertAdjacentHTML("afterbegin", `
   <div id="gate" class="denied"><p role="status">불러오고 있습니다.</p></div>
   <div id="work" hidden>
     <div class="tabs" role="group" aria-label="말씀 종류"></div>
-    <p class="warn" id="old" hidden>폴더 만들기와 섬네일 변경은 구글 시트의 Apps Script 코드를 새 버전으로 바꾼 뒤부터 쓸 수 있습니다.</p>
+    <p class="warn" id="old" hidden>폴더 만들기, 섬네일 변경, 음성 추가는 구글 시트의 Apps Script 코드를 새 버전으로 바꾼 뒤부터 쓸 수 있습니다.</p>
     <div class="path" id="path" hidden><button id="back">목록으로</button><h2 id="inside"></h2></div>
     <div class="tools"><button id="addfolder" class="main">폴더 만들기</button><button id="add" class="main">말씀 추가</button><button id="reset">최신순으로 되돌리기</button><button id="places">종류 순서 바꾸기</button></div>
     <p class="note" id="note" role="status"></p>
@@ -44,6 +44,16 @@ document.body.insertAdjacentHTML("afterbegin", `
     <ol id="clist"></ol>
     <p class="err" role="alert" hidden></p>
     <div class="end"><button type="button" id="cclose">취소</button><button class="main">저장</button></div>
+  </form>
+</dialog>
+<dialog id="sbox" aria-labelledby="sboxname">
+  <form id="sedit">
+    <h2 id="sboxname">음성(mp3) 추가</h2>
+    <p id="swhat"></p>
+    <p class="note" id="snote"></p>
+    <label>음성 링크<input type="url" name="link" maxlength="1000" placeholder="https://" pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="https:// 로 시작하는 주소" required></label>
+    <p class="err" role="alert" hidden></p>
+    <div class="end"><button type="button" id="sdel" class="red">음성 삭제</button><button type="button" id="sclose">취소</button><button class="main">저장</button></div>
   </form>
 </dialog>
 <dialog id="pbox" aria-labelledby="pboxname">
@@ -175,7 +185,7 @@ function row(key, all, v, i, ready) {
   const pic = el("button", "frame", ...(saved.v >= 2 ? [el("span", "", "변경")] : []));
   pic.setAttribute("aria-label", `${v.name || v.title} 섬네일 변경`); pic.disabled = saved.v < 2;
   showPic(pic, v); pic.onclick = () => openPic(v);
-  const what = el("div", "what", el("div", "note", [v.date, v.speaker, v.items && `말씀 ${v.items.length}개`, (v.added || v.own) && "직접 추가"].filter(Boolean).join(" · ")), a);
+  const what = el("div", "what", el("div", "note", [v.date, v.speaker, v.items && `말씀 ${v.items.length}개`, v.sound && "음성 있음", (v.added || v.own) && "직접 추가"].filter(Boolean).join(" · ")), a);
   const acts = el("div", "acts");
   const move = (to, act) => {
     const ids = all.map(x => x.id);
@@ -185,12 +195,17 @@ function row(key, all, v, i, ready) {
     const r = $("list").children[to], b = r.querySelector(`[data-act=${act}]`);
     (b.disabled ? r.querySelector("select") : b).focus();
   };
+  if (!v.items && saved.v >= 2) {
+    const b = el("button", "", v.ownSound ? "음성 수정" : "음성 추가");
+    b.onclick = () => openSoundBox(v);
+    acts.append(b);
+  }
   if (v.added) {
     const e = el("button", "", "수정"), d = el("button", "red", "삭제");
     e.onclick = () => openBox(v.added);
     d.onclick = async () => {
       if (!await ask(`"${v.title}" 말씀을 삭제할까요?`)) return;
-      try { await send({ action: "delete", id: v.id }); toast("삭제했습니다."); draw(); } catch (x) { toast(x.message); }
+      try { if (v.ownSound) await send({ action: "delete", id: v.ownSound.id }); await send({ action: "delete", id: v.id }); toast("삭제했습니다."); draw(); } catch (x) { toast(x.message); }
     };
     acts.append(e, d);
   }
@@ -210,6 +225,32 @@ function row(key, all, v, i, ready) {
   acts.append(pick, ...steps(v.title, i, ready ? all.length : 0, move));
   return el("li", "", pic, what, acts);
 }
+
+// 말씀에 음성 붙이기
+let soundFor = null;
+function openSoundBox(v) {
+  soundFor = v;
+  $("sedit").reset(); error($("sedit"), "");
+  $("sboxname").textContent = v.ownSound ? "음성(mp3) 수정" : "음성(mp3) 추가";
+  $("swhat").textContent = v.title;
+  $("snote").textContent = v.sound && !v.ownSound ? "드라이브에 있는 같은 이름의 음성이 이미 연결되어 있습니다. 링크를 저장하면 그 음성 대신 나옵니다." :
+    "구글 드라이브에 올린 mp3의 공유 링크를 넣어 주세요. 링크가 있는 사람은 누구나 볼 수 있게 공유되어 있어야 합니다.";
+  $("sedit").elements.link.value = v.ownSound ? v.ownSound.link : "";
+  $("sdel").hidden = !v.ownSound;
+  $("sbox").showModal();
+}
+async function saveSound(q, done) {
+  error($("sedit"), "");
+  try { await send(q); $("sbox").close(); draw(); toast(done); } catch (x) { error($("sedit"), x.message); }
+}
+$("sedit").onsubmit = e => {
+  e.preventDefault();
+  const v = soundFor, d = new Date(v.time), two = n => String(n).padStart(2, "0");
+  saveSound({ action: "save", item: { id: v.ownSound?.id || "", category: SOUND, folder: v.id, title: v.title, link: $("sedit").elements.link.value,
+    date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` } }, "음성을 저장했습니다.");
+};
+$("sdel").onclick = () => saveSound({ action: "delete", id: soundFor.ownSound.id }, "음성을 삭제했습니다.");
+$("sclose").onclick = () => $("sbox").close();
 
 // 폴더를 쓰는 종류에서만 폴더를 고르게 한다.
 function fillFolders(id) {

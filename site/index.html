@@ -27,12 +27,23 @@ h2{font-size:24px;line-height:1.3}
 .slide{list-style:none;display:flex;gap:18px;margin:0;padding:12px var(--side) 8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 var(--side);scrollbar-width:none}
 .slide::-webkit-scrollbar{display:none}
 .slide li{flex:none;width:min(72vw,280px);scroll-snap-align:start}
-.card{display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.card{position:relative;display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .pic{display:block;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
 .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .date,.name{display:block}
 .date{margin-top:10px;color:var(--sub);font-size:16px}
 .name{font-weight:700;line-height:1.4}
+.card a,.titles a{color:inherit;text-decoration:none;outline:0}
+.card a::after,.titles :is(a,button.go)::after{content:"";position:absolute;inset:0;border-radius:8px}
+.card a:focus-visible::after{outline:3px solid #c76b1c;outline-offset:3px}
+.titles :is(a,button.go):focus-visible::after{outline:3px solid #c76b1c;outline-offset:-3px}
+.listen{position:relative;z-index:1;display:inline-grid;place-items:center;width:40px;height:40px;margin:-9px 0 -9px 2px;padding:0;border:0;border-radius:50%;background:none;color:var(--green);vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sound{width:min(400px,calc(100vw - 32px));height:fit-content;padding:16px 20px 22px}
+.sound .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sound h2{padding-top:7px;font-size:20px;line-height:1.4}
+.sound .close{margin-right:-12px}
+.sound a{display:block;margin-top:12px;padding:12px;border:1px solid var(--green);border-radius:8px;color:var(--green);font-weight:700;text-align:center;text-decoration:none}
+.sound .listenlink{background:var(--green);color:#fff}
 button.card{width:100%;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
 .pic{position:relative}
 .count{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:4px;padding:2px 8px 2px 10px;border-radius:6px;background:rgba(0,0,0,.75);color:#fff;font-size:15px}
@@ -67,11 +78,12 @@ dialog::backdrop{background:rgba(20,35,31,.55)}
 .years button[aria-pressed=true]{background:#e6eeeb;color:var(--green);font-weight:700}
 .titles ul{list-style:none;margin:0;padding:0 18px}
 .titles li+li{border-top:1px solid var(--line)}
-.titles button{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
-.titles :is(a,button){display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:12px 0;color:inherit;text-decoration:none;outline-offset:-3px;-webkit-tap-highlight-color:transparent}
+.titles li{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:12px 0}
+.titles :is(a,button.go){-webkit-tap-highlight-color:transparent}
+.titles button.go{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;outline:0}
 .titles time{flex:none;color:var(--sub);font-size:15px;font-variant-numeric:tabular-nums}
 .titles p{padding:20px 18px;color:var(--sub)}
-@media(max-width:480px){dialog{width:calc(100vw - 20px)}.box{grid-template-columns:82px minmax(0,1fr)}.years{padding:8px 4px}.years button{padding:0 8px;font-size:17px}.titles ul{padding:0 12px}.titles :is(a,button){gap:10px;font-size:17px}.titles time{font-size:14px}}
+@media(max-width:480px){dialog{width:calc(100vw - 20px)}.box{grid-template-columns:82px minmax(0,1fr)}.years{padding:8px 4px}.years button{padding:0 8px;font-size:17px}.titles ul{padding:0 12px}.titles li{gap:10px;font-size:17px}.titles time{font-size:14px}}
 </style>
 </head>
 <body>
@@ -83,12 +95,27 @@ dialog::backdrop{background:rgba(20,35,31,.55)}
   <div class="years" role="group" aria-label="연도"></div>
   <div class="titles" aria-live="polite"></div>
 </div></dialog>
+<dialog class="sound" aria-labelledby="soundname"><div class="top"><h2 id="soundname"></h2><button type="button" class="close" aria-label="닫기"></button></div><div id="soundlinks"></div></dialog>
 <div role="status"></div>
 <script src="config.js"></script>
 <script src="sermons.js"></script>
 <script>
 "use strict";
 const X = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg>';
+function linkTo(href, text) {
+  const a = el("a", "", text);
+  a.href = href; a.target = "_blank"; a.rel = "noopener";
+  return a;
+}
+// 음성이 있는 말씀의 제목 끝에 붙는 오디오 아이콘
+function listen(v) {
+  if (!v.sound) return [];
+  const b = el("button", "listen");
+  b.type = "button"; b.setAttribute("aria-label", `${v.title} 음성`); b.setAttribute("aria-haspopup", "dialog");
+  b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
+  b.onclick = () => openSound(v);
+  return [b];
+}
 function about(v) {
   const sub = [v.date, v.speaker].filter(Boolean).join(" · ");
   return [...(sub ? [el("span", "date", sub)] : []), el("span", "name", v.title)];
@@ -102,12 +129,10 @@ function folderCard(v, panel, toggle) {
   return el("li", "", b);
 }
 function card(v) {
-  const pic = el("span", "pic"), a = el("a", "card", pic);
+  const pic = el("span", "pic"), box = el("div", "card", pic, ...about(v)), name = box.querySelector(".name");
   showPic(pic, v);
-  a.append(...about(v));
-  a.href = v.link;
-  a.target = "_blank"; a.rel = "noopener";
-  return el("li", "", a);
+  name.replaceChildren(linkTo(v.link, v.title), ...listen(v)); // 링크는 카드 전체를 덮고, 오디오 아이콘만 그 위에 있다.
+  return el("li", "", box);
 }
 const sample = () => el("li", "", el("div", "card", el("span", "pic"), el("span", "date", "날짜"), el("span", "name", "준비 중입니다")));
 
@@ -127,16 +152,15 @@ function drawPop() {
   const q = squash(find.value), hit = popItems.filter(v => (!popYear || v.year === popYear) && squash(v.text).includes(q));
   titles.scrollTop = 0;
   titles.replaceChildren(hit.length ? el("ul", "", ...hit.map(v => {
-    const a = el(v.open ? "button" : "a", "", el("span", "", v.text), el("time", "", v.day.slice(popYear ? 1 : 0).join("."))); // 연도를 고르면 월과 일만
+    const a = v.open ? el("button", "go", v.text) : linkTo(v.link, v.text);
     if (v.open) { a.type = "button"; a.onclick = () => { popNext = v.open; pop.close(); }; }
-    else { a.href = v.link; a.target = "_blank"; a.rel = "noopener"; }
-    return el("li", "", a);
+    return el("li", "", el("span", "", a, ...listen(v)), el("time", "", v.day.slice(popYear ? 1 : 0).join("."))); // 연도를 고르면 월과 일만
   })) : el("p", "", popItems.length ? "찾는 제목이 없습니다." : popEmpty));
 }
 let popNext = null; // 팝업이 닫힌 뒤에 할 일
 function openPop(c, items, empty, openFolder) {
   popNext = null;
-  popItems = [...items].sort((a, b) => b.time - a.time).map(v => ({ link: v.link, open: v.items && (() => openFolder(v.id)), year: new Date(v.time).getFullYear(), text: v.items ? [v.title, v.speaker].filter(Boolean).join(" ") : v.title, day: v.date.match(/\d+/g) || [] }));
+  popItems = [...items].sort((a, b) => b.time - a.time).map(v => ({ link: v.link, title: v.title, sound: v.sound, open: v.items && (() => openFolder(v.id)), year: new Date(v.time).getFullYear(), text: v.items ? [v.title, v.speaker].filter(Boolean).join(" ") : v.title, day: v.date.match(/\d+/g) || [] }));
   popYear = 0; popEmpty = empty; find.value = ""; hadQuery = false;
   find.placeholder = `${c.title} 제목 검색`; find.setAttribute("aria-label", find.placeholder);
   pop.setAttribute("aria-label", `${c.title} 목록`);
@@ -160,7 +184,21 @@ find.oninput = () => {
 pop.querySelector(".close").onclick = () => pop.close();
 pop.onclick = e => { if (e.target === pop) pop.close(); };
 pop.onclose = () => { if (history.state?.pop) history.back(); };
-addEventListener("popstate", () => { if (pop.open) pop.close(); const f = popNext; popNext = null; if (f) setTimeout(f); });
+// 음성 창: 듣기와 내려받기. 목록 팝업 위에도 열린다.
+const sound = document.querySelector("dialog.sound");
+function openSound(v) {
+  document.getElementById("soundname").textContent = v.title;
+  const play = linkTo(v.sound, "음성 듣기"), down = downloadLink(v.sound);
+  play.className = "listenlink";
+  document.getElementById("soundlinks").replaceChildren(play, ...(down ? [linkTo(down, "음성 내려받기")] : []));
+  sound.showModal();
+  history.pushState({ sound: true }, "");
+}
+sound.querySelector(".close").innerHTML = X;
+sound.querySelector(".close").onclick = () => sound.close();
+sound.onclick = e => { if (e.target === sound) sound.close(); };
+sound.onclose = () => { if (history.state?.sound) history.back(); };
+addEventListener("popstate", () => { if (sound.open && !history.state?.sound) sound.close(); if (pop.open && !history.state?.pop && !history.state?.sound) pop.close(); if (pop.open) return; const f = popNext; popNext = null; if (f) setTimeout(f); });
 
 // 종류를 저장된 순서대로 놓는다. 이미 그 순서면 건드리지 않는다.
 const sections = new Map();
