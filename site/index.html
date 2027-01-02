@@ -33,6 +33,8 @@ h2{font-size:24px;line-height:1.3}
 .date{margin-top:10px;color:var(--sub);font-size:16px}
 .name{font-weight:700;line-height:1.4}
 .msg{padding:12px var(--side);color:var(--sub)}
+.notice{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:12px 20px;padding:12px var(--side);background:var(--ink);color:#fff;font-size:17px}
+.notice button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 @media(hover:none){.move{display:none}}
 </style>
 </head>
@@ -40,6 +42,7 @@ h2{font-size:24px;line-height:1.3}
 <header><h1>대한예수교침례회 양주교회 말씀</h1></header>
 <main id="content"></main>
 <footer>대한예수교침례회 양주교회</footer>
+<div role="status"></div>
 <script src="config.js"></script>
 <script src="sermons.js"></script>
 <script>
@@ -98,6 +101,14 @@ async function build(c) {
   freshSaved.then(v => v && draw(v));
 }
 
+// 접속이 몰리거나 해서 저장소를 읽지 못했을 때. 드라이브 말씀 목록은 그대로 보여 준다.
+function showNotice() {
+  const b = el("button", "", "새로고침");
+  b.type = "button"; b.onclick = () => location.reload();
+  document.querySelector("[role=status]").replaceChildren(el("span", "", "일부 내용을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요."), b);
+  document.querySelector("[role=status]").className = "notice";
+}
+
 // 관리자 페이지에서 저장한 순서와 추가한 말씀. 지난번에 받은 내용으로 먼저 그리고, 새 내용이 오면 바꾼다.
 const KEY = "yjch-sermons-saved", EMPTY = { added: [], order: {} };
 const freshSaved = !C.store ? Promise.resolve(EMPTY) : fetch(C.store, { signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(d => {
@@ -105,7 +116,7 @@ const freshSaved = !C.store ? Promise.resolve(EMPTY) : fetch(C.store, { signal: 
   const v = { added: d.added, order: d.order };
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저 */ }
   return v;
-}).catch(e => { console.error(e); return null; });
+}).catch(e => { console.error(e); showNotice(); return null; });
 let last = null;
 try { last = C.store && JSON.parse(localStorage.getItem(KEY)); } catch { /* 저장이 막힌 브라우저 */ }
 const firstSaved = last || Promise.race([freshSaved, new Promise(r => setTimeout(r, 5000))]).then(v => v || EMPTY);
